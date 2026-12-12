@@ -1,2 +1,14 @@
-# isom5160-skillguard
-ISOM5160 SkillGuard: two-pipeline prompt injection screening and intent classification
+# SkillGuard — AI Security Review
+
+An ISOM5160 academic prototype for reviewing English agent skills and suspicious prompt text. Both Hugging Face text-classification pipelines run locally on the server. No submitted skill is executed. Do not submit secrets or live credentials.
+
+- Detection: `francisjump/skill-injection-detection_finetuned_model_1.0`, pinned revision `41dee8c7531ed7af280d33a447560c043ff4f8d5`, benign/malicious, 1,024-token input limit matching author evaluation.
+- Intent classification: Google BERT-Mini (`google/bert_uncased_L-4_H-256_A-4`), epoch 3, trained on four balanced RedLockX labels. 256-token limit, no silent truncation. The checkpoint archive is split into three parts for GitHub's web upload limit; the app verifies SHA-256 and reconstructs it locally.
+
+Install `requirements.txt` and run:
+
+```bash
+streamlit run app.py
+```
+
+Streamlit Community Cloud: choose this repository, branch `main`, entry point `app.py`. Python 3.11 or 3.12. No access token is required for the public detector. Model scores are uncalibrated. Review model disagreements and failures manually. The intent evaluation dataset is predominantly synthetic and is not evidence of production detection accuracy.

@@ -1,0 +1,6 @@
+Source dataset: blackXmask/RedLockX-Prompt-Injection-109K-DataSet
+Publisher: blackXmask on Hugging Face
+Source URL: https://huggingface.co/datasets/blackXmask/RedLockX-Prompt-Injection-109K-DataSet
+Revision: 0953662bba33ef965b7e221fb8b08e09983c0499
+The source dataset card declares Apache-2.0. See DATA_LICENSE.txt.
+Modifications: selected four original classes, renamed labels, normalized hashes and near-duplicate group IDs, downsampled to balanced classes and created train/validation/test splits. Original text content retained without translation or truncation.

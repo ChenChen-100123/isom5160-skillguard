@@ -1,0 +1,10 @@
+{
+  "sha256": "d2022e3f68b73054a7d52bd366f8523a3158119dd33fa02dd5782a1fce6ab6ef",
+  "parts": [
+    "intent_weights_01.part",
+    "intent_weights_02.part",
+    "intent_weights_03.part"
+  ],
+  "epoch": 3,
+  "base_model": "google/bert_uncased_L-4_H-256_A-4"
+}
