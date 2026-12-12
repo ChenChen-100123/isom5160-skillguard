@@ -10,7 +10,10 @@ import zipfile
 import streamlit as st
 import pandas as pd
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer, PreTrainedTokenizerFast, pipeline
+from transformers.models.auto.modeling_auto import AutoModelForSequenceClassification
+from transformers.models.auto.tokenization_auto import AutoTokenizer
+from transformers.tokenization_utils_fast import PreTrainedTokenizerFast
+from transformers.pipelines import pipeline
 from huggingface_hub import hf_hub_download
 
 ROOT = Path(__file__).resolve().parent
