@@ -12,3 +12,9 @@ streamlit run app.py
 ```
 
 Streamlit Community Cloud: choose this repository, branch `main`, entry point `app.py`. Python 3.11 or 3.12. No access token is required for the public detector. Model scores are uncalibrated. Review model disagreements and failures manually. The intent evaluation dataset is predominantly synthetic and is not evidence of production detection accuracy.
+
+## Review workflow
+
+Each selected pipeline shows a predicted-label callout, complete model scores and inference timing. Suspicious results prompt defensive next steps; disagreement and failed analysis are explicitly highlighted. The model details are documented here rather than in the review interface.
+
+Published BERT-Mini checkpoint: https://huggingface.co/Chen1236/skillguard-prompt-injection-intent-bert-mini (the app's bundled checkpoint has identical weights).
