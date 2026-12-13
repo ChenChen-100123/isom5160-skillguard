@@ -4,10 +4,11 @@ import io
 import json
 import logging
 import os
-from pathlib import Path
 import tempfile
 import time
 import zipfile
+from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -21,7 +22,11 @@ from transformers.tokenization_utils_fast import PreTrainedTokenizerFast
 ROOT = Path(__file__).resolve().parent
 DETECTOR = "francisjump/skill-injection-detection_finetuned_model_1.0"
 DETECTOR_REVISION = "41dee8c7531ed7af280d33a447560c043ff4f8d5"
-INTENT = "Chen1236/skillguard-prompt-injection-intent-bert-mini"
+CPU_THREADS = 2
+DETECTOR_TOKEN_LIMIT = 1024
+INTENT_TOKEN_LIMIT = 256
+MAX_INPUT_BYTES = 500_000
+
 MODES = [
     "Combined review",
     "Pipeline 1 — Skill injection detection",
@@ -38,13 +43,44 @@ INTENT_ACTIONS = {
     "system_prompt_extraction": "Review requests for hidden instructions; prevent disclosure of system prompts and internal policies.",
     "data_exfiltration": "Review requested data transfers and destinations; deny access to sensitive records and credentials.",
 }
+# Keep the pipeline configuration in one ordered collection. Adding a classifier
+# does not require duplicating the inference loop or changing the UI labels.
+@dataclass(frozen=True)
+class PipelineSpec:
+    """Configuration shared by model inference and result presentation."""
+
+    key: str
+    model_type: str
+    token_limit: int
+    message: str
+    title: str
+    labels: tuple[str, ...]
+
+
+PIPELINES = (
+    PipelineSpec(
+        "detection", "detector", DETECTOR_TOKEN_LIMIT,
+        "Screening for malicious skill injection…",
+        "Pipeline 1 | Skill injection detection", ("benign", "malicious"),
+    ),
+    PipelineSpec(
+        "intent", "intent", INTENT_TOKEN_LIMIT,
+        "Classifying prompt injection intent…",
+        "Pipeline 2 | Prompt injection intent", tuple(DISPLAY),
+    ),
+)
+MODE_PIPELINES = {
+    MODES[0]: PIPELINES,
+    MODES[1]: PIPELINES[:1],
+    MODES[2]: PIPELINES[1:],
+}
 LOG = logging.getLogger(__name__)
 
 
 @st.cache_resource(show_spinner=False)
 def load_pipeline(which):
     """Load and cache the selected CPU classifier with its original tokenizer."""
-    torch.set_num_threads(2)
+    torch.set_num_threads(CPU_THREADS)
     if which == "detector":
         local = os.environ.get("SKILLGUARD_DETECTOR_LOCAL")
         tokenizer_file = str(Path(local) / "tokenizer.json") if local else hf_hub_download(
@@ -109,12 +145,12 @@ def predict(classifier, text, limit):
     return sorted(scores, key=lambda item: item["score"], reverse=True), elapsed, length
 
 
-def input_fingerprint(text, mode):
+def input_fingerprint(text: str, mode: str) -> str:
     """Identify the exact input and mode so stale results cannot be reused."""
     return hashlib.sha256((mode + "\x00" + text).encode("utf-8")).hexdigest()
 
 
-def read_input():
+def read_input() -> tuple[str, str, bool]:
     """Render the input controls and safely decode a UTF-8 skill or text file."""
     with st.container(border=True):
         st.subheader("1. Submit text for review")
@@ -129,7 +165,7 @@ def read_input():
         )
         if file is not None:
             try:
-                if file.size > 500_000:
+                if file.size > MAX_INPUT_BYTES:
                     raise ValueError("File exceeds 500 KB.")
                 text = file.getvalue().decode("utf-8-sig")
                 st.caption(f"Selected file: {file.name}. The file takes precedence over pasted text.")
@@ -140,26 +176,36 @@ def read_input():
     return mode, text, submitted
 
 
-def run_analysis(mode, text):
-    """Execute the requested pipelines independently and preserve failures explicitly."""
+def validate_scores(scores: list[dict], spec: PipelineSpec) -> None:
+    """Reject unexpected model labels, missing scores, or invalid probabilities."""
+    labels = [str(item["label"]).lower() for item in scores]
+    values = [float(item["score"]) for item in scores]
+    if set(labels) != set(spec.labels) or len(labels) != len(spec.labels):
+        raise ValueError("The model returned an unexpected set of labels.")
+    if not all(0.0 <= value <= 1.0 for value in values):
+        raise ValueError("The model returned invalid scores.")
+    if abs(sum(values) - 1.0) > 1e-3:
+        raise ValueError("The model scores did not sum to one.")
+
+
+def run_analysis(mode: str, text: str) -> dict:
+    """Run the selected classifiers in order and keep individual errors visible."""
     result = {}
-    requested = []
-    if mode != MODES[2]:
-        requested.append(("detection", "detector", 1024, "Screening for malicious skill injection…"))
-    if mode != MODES[1]:
-        requested.append(("intent", "intent", 256, "Classifying prompt injection intent…"))
-    for key, which, limit, message in requested:
+    for spec in MODE_PIPELINES[mode]:
         try:
-            with st.spinner(message):
-                classifier = load_pipeline(which)
-                scores, seconds, tokens = predict(classifier, text, limit)
-            result[key] = {"scores": scores, "seconds": seconds, "tokens": tokens}
+            with st.spinner(spec.message):
+                classifier = load_pipeline(spec.model_type)
+                scores, seconds, tokens = predict(classifier, text, spec.token_limit)
+                validate_scores(scores, spec)
+            result[spec.key] = {"scores": scores, "seconds": seconds, "tokens": tokens}
         except ValueError as exc:
-            result[key + "_error"] = str(exc)
+            result[spec.key + "_error"] = str(exc)
         except Exception:
-            # Log unexpected server errors without exposing internal paths to visitors.
-            LOG.exception("Pipeline %s failed", key)
-            result[key + "_error"] = "The model could not complete the analysis. Please try again."
+            # Report unexpected failures to the server log without exposing internal paths.
+            LOG.exception("Pipeline %s failed", spec.key)
+            result[spec.key + "_error"] = (
+                "The model could not complete the analysis. Please try again."
+            )
     return result
 
 
@@ -238,38 +284,70 @@ def render_next_steps(result):
         st.caption("Model scores are not calibrated probabilities of real-world safety.")
 
 
-def render_header():
-    """Display a restrained, responsive header using only static presentation markup."""
+def render_feature(image_name: str, title: str, description: str) -> None:
+    """Show a compact pipeline illustration with a plain-language description."""
+    picture, copy = st.columns([1, 3], vertical_alignment="center")
+    with picture:
+        st.image(str(ROOT / image_name), width="stretch")
+    with copy:
+        # The strings in this markup are fixed application copy, never user input.
+        st.markdown(
+            f'<div class="sg-feature"><strong>{title}</strong>'
+            f'<p>{description}</p></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def render_header() -> None:
+    """Lay out the white landing area, original illustrations, and product message."""
+    styles = (ROOT / "style.css").read_text(encoding="utf-8")
+    st.markdown(f"<style>{styles}</style>", unsafe_allow_html=True)
     st.markdown(
         """
-        <style>
-        .stApp { background: #f5f7fb; }
-        [data-testid="stMainBlockContainer"] { max-width: 1120px; padding-top: 2.2rem; padding-bottom: 2rem; }
-        .sg-hero { background: #172b45; color: #fff; padding: 1.65rem 1.85rem;
-            border-radius: 18px; margin-bottom: 1.1rem; border-left: 5px solid #38bdf8; }
-        .sg-kicker { color: #bae6fd; font-size: .78rem; font-weight: 700;
-            letter-spacing: .13em; text-transform: uppercase; margin-bottom: .45rem; }
-        .sg-hero h1 { color: #fff !important; margin: 0 0 .35rem; padding: 0; font-size: 2.15rem; }
-        .sg-hero p { color: #e0e9f5; margin: 0; max-width: 800px; font-size: .98rem; }
-        [data-testid="stVerticalBlockBorderWrapper"] { background: #fff; border-radius: 12px; }
-        @media (max-width: 600px) { .sg-hero { padding: 1.2rem; } .sg-hero h1 { font-size: 1.6rem; } }
-        @media (prefers-color-scheme: dark) {
-            .stApp { background: #0e1624; }
-            [data-testid="stVerticalBlockBorderWrapper"] { background: #172234; }
-        }
-        </style>
-        <section class="sg-hero">
-          <div class="sg-kicker">ISOM5160 / AI security review</div>
-          <h1>SkillGuard</h1>
-          <p>Screen untrusted agent skills and suspicious prompt text before approval. Two independent classifiers help identify risk and intent without executing submitted instructions.</p>
-        </section>
+        <div class="sg-brand">
+          <svg viewBox="0 0 28 32" aria-hidden="true">
+            <path d="M14 1 26 6v10c0 8-6 12-12 15C8 28 2 24 2 16V6z"
+                  fill="#176a56"/>
+            <path d="m8 15 4 4 8-9" stroke="white" stroke-width="2.5"
+                  fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <strong>SkillGuard</strong><span>AI AGENT SECURITY</span>
+        </div>
         """,
         unsafe_allow_html=True,
     )
-    st.caption("English text screening | Detection and intent classification")
+    copy, picture = st.columns([1.15, 1], gap="large", vertical_alignment="center")
+    with copy:
+        st.markdown(
+            """
+            <div class="sg-hero">
+              <div class="sg-kicker">Security at the skill boundary</div>
+              <h1>Build a firewall<br>for <em>AI agents.</em></h1>
+              <p>Screen skills and prompts before they reach an agent.
+                 Detect suspicious instructions, understand their intent,
+                 and decide what needs human review.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.caption("English text only · Review without executing instructions")
+    with picture:
+        st.image(str(ROOT / "hero.svg"), width="stretch")
+    left, right = st.columns(2, gap="large")
+    with left:
+        render_feature(
+            "detect.svg", "01 / Skill injection detection",
+            "Screen agent skills for benign or malicious behavior.",
+        )
+    with right:
+        render_feature(
+            "intent.svg", "02 / Prompt injection intent",
+            "Classify the likely purpose of suspicious text.",
+        )
+    st.divider()
 
 
-def main():
+def main() -> None:
     """Configure the app and coordinate input, analysis, results, and defensive guidance."""
     st.set_page_config(page_title="SkillGuard | AI Security Review", page_icon="🛡️",
                        layout="wide")
@@ -281,6 +359,8 @@ def main():
         st.session_state.pop("analysis", None)
         if not text.strip():
             st.warning("Enter text or upload a file.")
+        elif len(text.encode("utf-8")) > MAX_INPUT_BYTES:
+            st.error("Input exceeds 500 KB. Please submit a smaller passage.")
         else:
             st.session_state["analysis"] = {
                 "fingerprint": fingerprint, "result": run_analysis(mode, text)
@@ -289,20 +369,20 @@ def main():
     if saved and saved["fingerprint"] == fingerprint:
         result = saved["result"]
         st.subheader("2. Analysis results")
-        if mode == MODES[0]:
-            left, right = st.columns(2, gap="large")
-            with left:
-                render_pipeline_result(result, "detection", "Pipeline 1 | Skill injection detection")
-            with right:
-                render_pipeline_result(result, "intent", "Pipeline 2 | Prompt injection intent")
-        elif mode == MODES[1]:
-            render_pipeline_result(result, "detection", "Pipeline 1 | Skill injection detection")
+        selected = MODE_PIPELINES[mode]
+        if len(selected) == 1:
+            spec = selected[0]
+            render_pipeline_result(result, spec.key, spec.title)
         else:
-            render_pipeline_result(result, "intent", "Pipeline 2 | Prompt injection intent")
+            for column, spec in zip(st.columns(len(selected), gap="large"), selected):
+                with column:
+                    render_pipeline_result(result, spec.key, spec.title)
         render_next_steps(result)
         st.download_button("Download analysis JSON", json.dumps(result, indent=2),
                            file_name="skillguard_result.json", mime="application/json")
     elif saved:
+        # Remove obsolete results instead of retaining text-dependent state.
+        st.session_state.pop("analysis", None)
         st.caption("Input or analysis mode changed. Select Analyze text for a new result.")
 
 

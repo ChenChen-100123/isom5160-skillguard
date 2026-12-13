@@ -18,3 +18,19 @@ Streamlit Community Cloud: choose this repository, branch `main`, entry point `a
 Each selected pipeline shows a predicted-label callout, complete model scores and inference timing. Suspicious results prompt defensive next steps; disagreement and failed analysis are explicitly highlighted. The model details are documented here rather than in the review interface.
 
 Published BERT-Mini checkpoint: https://huggingface.co/Chen1236/skillguard-prompt-injection-intent-bert-mini (the app's bundled checkpoint has identical weights).
+
+## Code and interface
+
+`app.py` is organized around `main()` and named pipeline configuration records.
+The selected mode is mapped to a tuple of pipeline specifications; a single
+loop loads, validates and executes each chosen Hugging Face pipeline. A
+dictionary keyed by pipeline and ordered label-score dictionaries preserve each
+result and any specific failure. A pandas DataFrame presents the small set of
+scores as a table. Input size and token limits are named constants, and overlong
+text is rejected rather than silently truncated.
+
+The white interface includes the original local SVG illustrations
+(`hero.svg`, `detect.svg`, `intent.svg`) and `style.css`. All four files must
+remain next to `app.py`. No external image request, user-generated HTML or
+credential is needed. The headline describes a screening layer—not a
+network firewall or an automatic guarantee of agent security.

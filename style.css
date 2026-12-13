@@ -1,0 +1,19 @@
+/* SkillGuard uses an editorial, light security-console design. */
+.stApp, [data-testid="stHeader"] { background: #fff; color: #202b35; }
+[data-testid="stMainBlockContainer"] { max-width: 1120px; padding-top: 2rem; padding-bottom: 3rem; }
+.sg-brand { display:flex; align-items:center; gap:.55rem; padding:.3rem 0 1rem; border-bottom:1px solid #dfe7e5; margin-bottom:1.1rem; }
+.sg-brand strong { font-size:1.25rem; color:#174c3e; letter-spacing:-.035em; }
+.sg-brand span { margin-left:auto; font-size:.74rem; color:#62716c; }
+.sg-brand svg { width:27px; height:30px; flex:none; }
+.sg-kicker { font-size:.74rem; font-weight:650; color:#476c60; letter-spacing:.09em; text-transform:uppercase; margin:0 0 .6rem; }
+.sg-hero h1 { font-size:clamp(2.05rem, 3.4vw, 3.2rem); letter-spacing:-.045em; line-height:1.09; font-weight:680; margin:0 0 .85rem; padding:0; color:#172c25; }
+.sg-hero h1 em { color:#176a56; font-style:normal; }
+.sg-hero p { font-size:1rem; color:#56645e; max-width:31rem; line-height:1.55; }
+.sg-feature { margin-top:.1rem; }
+.sg-feature strong { color:#234237; font-size:.96rem; }
+.sg-feature p { color:#57655f; font-size:.84rem; line-height:1.4; margin:.22rem 0 0; }
+[data-testid="stVerticalBlockBorderWrapper"] { background:#fff; border-radius:8px; }
+[data-testid="stMarkdownContainer"] h3 { letter-spacing:-.02em; }
+[data-testid="stBaseButton-primary"] { background:#176a56; border-color:#176a56; color:white; }
+[data-testid="stBaseButton-primary"]:hover { background:#10513f; border-color:#10513f; color:white; }
+@media (max-width:640px) { .sg-brand span { font-size:.68rem; } .sg-hero h1 { font-size:2.05rem; } }

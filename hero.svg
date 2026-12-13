@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="294" viewBox="0 0 540 294" role="img" aria-labelledby="title desc">
+<title id="title">Skill screening before the agent</title><desc id="desc">External skill documents flow through a protective review checkpoint before reaching an agent.</desc>
+<rect x="0.5" y="0.5" width="539" height="293" rx="10" fill="#f6f9fc" stroke="#dee8ee"/>
+<g fill="none" stroke="#dce7ef" stroke-width="1"><path d="M24 48H516M24 98H516M24 148H516M24 198H516M24 248H516"/><path d="M48 25V269M108 25V269M168 25V269M228 25V269M288 25V269M348 25V269M408 25V269M468 25V269"/></g>
+<g stroke="#a8b9c8" stroke-width="1.5" fill="#fff"><rect x="37" y="94" width="100" height="92" rx="5"/><path d="M37 116h100"/><rect x="52" y="130" width="69" height="7" rx="2" fill="#d9e5ef" stroke="none"/><rect x="52" y="146" width="49" height="7" rx="2" fill="#d9e5ef" stroke="none"/><rect x="52" y="162" width="59" height="7" rx="2" fill="#d9e5ef" stroke="none"/></g>
+<g fill="#8ca1b4"><circle cx="49" cy="105" r="2"/><circle cx="57" cy="105" r="2"/><circle cx="65" cy="105" r="2"/></g>
+<path d="M138 140h62M340 140h62" fill="none" stroke="#8aaab7" stroke-width="2.5" stroke-dasharray="5 5"/><path d="m191 134 9 6-9 6m201-12 9 6-9 6" fill="none" stroke="#8aaab7" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="270" cy="140" r="69" fill="#e6f5f0" stroke="#c4dfd6"/><circle cx="270" cy="140" r="56" fill="none" stroke="#b6d8cb" stroke-dasharray="3 4"/>
+<path d="M270 93 311 110v29c0 31-22 47-41 55-19-8-41-24-41-55v-29z" fill="#176a56" stroke="#0e503e" stroke-width="2"/>
+<path d="m251 140 13 13 26-30" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#fff" stroke="#95a8b9" stroke-width="1.5"><rect x="403" y="94" width="100" height="92" rx="5"/><rect x="422" y="114" width="62" height="48" rx="7" fill="#eaf0f5"/><path d="M453 114v-9" stroke="#6c859a"/><circle cx="453" cy="104" r="3.5" fill="#6c859a" stroke="none"/></g>
+<g fill="#2c526a"><circle cx="441" cy="136" r="4"/><circle cx="465" cy="136" r="4"/><rect x="442" y="146" width="22" height="3" rx="1.5"/></g>
+<g fill="#233d51" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="600"><text x="87" y="210">Untrusted skill</text><text x="270" y="228">Security review</text><text x="453" y="210">AI agent</text></g>
+<rect x="202" y="243" width="136" height="26" rx="13" fill="#fff" stroke="#d4e1dc"/><circle cx="216" cy="256" r="4" fill="#176a56"/><text x="277" y="260" font-family="Arial,sans-serif" font-size="11" text-anchor="middle" fill="#31574a">Before execution</text>
+</svg>
