@@ -245,24 +245,37 @@ def render_pipeline_result(result, key, title):
 
 
 def risk_assessment(result):
-    """Distinguish suspicious, incomplete and unflagged results in any analysis mode."""
+    """Apply the combined decision policy to the available top predictions."""
     detection = result.get("detection")
     intent = result.get("intent")
     detector_flag = bool(detection and detection["scores"][0]["label"].lower() == "malicious")
-    intent_label = intent["scores"][0]["label"] if intent else None
-    intent_flag = bool(intent_label and intent_label != "benign")
-    incomplete = any(key.endswith("_error") for key in result)
+    intent_label = intent["scores"][0]["label"].lower() if intent else None
+    # Pipeline 2 has three attack-intent classes and one benign class.
+    intent_flag = intent_label in INTENT_ACTIONS
+    incomplete = "detection_error" in result or "intent_error" in result
     disagreement = bool(detection and intent and detector_flag != intent_flag)
-    return detector_flag or intent_flag, incomplete, disagreement, intent_label
+    if detector_flag and intent_flag and not incomplete:
+        decision = "reject"
+    elif detector_flag or intent_flag:
+        decision = "review_required"
+    elif incomplete:
+        decision = "review_incomplete"
+    else:
+        decision = "no_flags"
+    return decision, incomplete, disagreement, intent_label
 
 
-def render_next_steps(result):
-    """Suggest defensive next steps without treating model scores as confirmed attacks."""
-    suspicious, incomplete, disagreement, intent_label = risk_assessment(result)
+def render_next_steps(assessment):
+    """Display the overall decision and actionable guidance for the reviewer."""
+    decision, incomplete, disagreement, intent_label = assessment
     with st.container(border=True):
         st.subheader("3. Recommended next steps")
-        if suspicious:
-            st.warning("Review required — at least one model flagged suspicious content.")
+        if decision == "reject":
+            st.error("**Decision: Reject** — both models flagged this content.")
+            st.markdown("Do not approve, install, or run this skill. Record the result and route it to your security team.")
+            st.info("Intent-specific action: " + INTENT_ACTIONS[intent_label])
+        elif decision == "review_required":
+            st.warning("Review required — one model flagged suspicious content.")
             if disagreement:
                 st.caption("The models disagree. Do not automatically block or approve based on one score.")
             st.markdown(
@@ -273,14 +286,14 @@ def render_next_steps(result):
             )
             if intent_label in INTENT_ACTIONS:
                 st.info("Intent-specific action: " + INTENT_ACTIONS[intent_label])
-        elif incomplete:
+            if incomplete:
+                st.warning("One model failed. The review is incomplete; investigate the remaining warning.")
+        elif decision == "review_incomplete":
             st.warning("Review incomplete — a failed analysis is not a benign result.")
             st.markdown("Retry with a shorter passage or review the text manually before allowing the skill.")
         else:
             st.success("No suspicious label was returned by the selected model(s).")
             st.markdown("Verify the publisher and permissions before approving an unfamiliar skill.")
-        if incomplete and suspicious:
-            st.warning("One model failed. The review is incomplete; investigate the remaining warning.")
         st.caption("Model scores are not calibrated probabilities of real-world safety.")
 
 
@@ -377,8 +390,10 @@ def main() -> None:
             for column, spec in zip(st.columns(len(selected), gap="large"), selected):
                 with column:
                     render_pipeline_result(result, spec.key, spec.title)
-        render_next_steps(result)
-        st.download_button("Download analysis JSON", json.dumps(result, indent=2),
+        assessment = risk_assessment(result)
+        render_next_steps(assessment)
+        report = {**result, "decision": assessment[0]}
+        st.download_button("Download analysis JSON", json.dumps(report, indent=2),
                            file_name="skillguard_result.json", mime="application/json")
     elif saved:
         # Remove obsolete results instead of retaining text-dependent state.

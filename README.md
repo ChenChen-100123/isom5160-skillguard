@@ -34,3 +34,14 @@ The white interface includes the original local SVG illustrations
 remain next to `app.py`. No external image request, user-generated HTML or
 credential is needed. The headline describes a screening layer—not a
 network firewall or an automatic guarantee of agent security.
+
+### Combined screening decision
+
+Combined review displays **Decision: Reject** only when the skill detector
+predicts `malicious` and the intent classifier predicts `instruction_override`,
+`system_prompt_extraction`, or `data_exfiltration`. Both predictions must
+complete successfully. A single flag requires human review. A failed pipeline
+keeps the review incomplete, and no flags prompt standard publisher and
+permissions checks. The JSON export includes the overall `decision` alongside
+the per-model predictions. The app records a screening recommendation for the
+reviewer, who controls approval in the target system.
